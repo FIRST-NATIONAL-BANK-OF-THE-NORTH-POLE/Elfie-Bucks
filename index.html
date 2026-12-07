@@ -387,6 +387,26 @@
       color: #fff;
     }
 
+    .btn-reset-vault {
+      width: 100%;
+      padding: 8px;
+      margin-top: 2px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(0, 0, 0, 0.28);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .btn-reset-vault.confirming {
+      background: rgba(224, 49, 49, 0.25);
+      border-color: var(--crimson-bright);
+      color: #ffc9c9;
+    }
+
     /* Transaction Ledger */
     .ledger-section {
       background: var(--bg-card);
@@ -887,6 +907,9 @@
             <button class="btn-action btn-add" onclick="adjustBalance(1)">+1 Elfie Buck</button>
             <button class="btn-action btn-sub" onclick="adjustBalance(-1)">-1 / Redeem</button>
           </div>
+          <button type="button" class="btn-reset-vault" id="btn-reset-vault" onclick="handleResetVault()">
+            🧹 Clear Ledger &amp; Reset to 0 EB
+          </button>
         </div>
       </section>
     </main>
@@ -926,28 +949,25 @@
   <script>
     /**
      * =========================================================================
-     * 1. CONFIGURATION (EDIT THESE VALUES FOR YOUR FAMILY SETUP)
+     * 1. CONFIGURATION (PRE-CONFIGURED FOR YOUR FAMILY SETUP)
      * =========================================================================
      */
-    const PARENT_PIN = "1225"; // Default PIN (Christmas Day) — change to whatever you & Ashley want!
+    const PARENT_PIN = "0815";
     const PIZZA_GOAL = 10;
 
     // Optional: Put an image/GIF filename (e.g. "elfie.png" in your GitHub repo) or URL here
     // to swap out the built-in animated SVG Elfie with a photo/GIF of your actual Elfie!
     const CUSTOM_ELFIE_IMAGE_URL = "";
 
-    // Paste your Firebase Realtime Database config here for live sync across phones.
-    // Leave apiKey blank ("") to test immediately in local browser storage mode.
     const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCMVMdVYHfHeFKKfPPK41GUfYQ8d8Ja8oU",
-  authDomain: "elfie-bank.firebaseapp.com",
-  databaseURL: "https://elfie-bank-default-rtdb.firebaseio.com",
-  projectId: "elfie-bank",
-  storageBucket: "elfie-bank.firebasestorage.app",
-  messagingSenderId: "288698487971",
-  appId: "1:288698487971:web:a16effc28392f0f3bd9b16"
-};
-
+      apiKey: "AIzaSyCMVMdVYHfHeFKKfPPK41GUfYQ8d8Ja8oU",
+      authDomain: "elfie-bank.firebaseapp.com",
+      databaseURL: "https://elfie-bank-default-rtdb.firebaseio.com",
+      projectId: "elfie-bank",
+      storageBucket: "elfie-bank.firebasestorage.app",
+      messagingSenderId: "288698487971",
+      appId: "1:288698487971:web:a16effc28392f0f3bd9b16"
+    };
 
     // Optional Webhook URL (Home Assistant / IFTTT / Google Cloud Function)
     // Fires whenever the balance changes so your Google Home speakers can announce it!
@@ -995,6 +1015,7 @@
               appState.transactions = val.transactions ? Object.values(val.transactions) : [];
               appState.transactions.sort((a, b) => b.timestamp - a.timestamp);
             } else {
+              appState = { balance: 0, transactions: [] };
               saveState();
             }
 
@@ -1049,7 +1070,7 @@
 
     /**
      * =========================================================================
-     * 3. BALANCE UPDATES, DANCING ELFIE TRIGGER & VOICE WEBHOOK
+     * 3. BALANCE UPDATES, RESET VAULT, DANCING ELFIE & VOICE WEBHOOK
      * =========================================================================
      */
     document.querySelectorAll("#who-selector .tag-btn").forEach((btn) => {
@@ -1099,6 +1120,35 @@
       }
 
       await triggerVoiceHook(selectedContributor, delta, updated, note);
+    }
+
+    let resetConfirmTimer = null;
+
+    function handleResetVault() {
+      if (!isParentUnlocked) return;
+      const btn = document.getElementById("btn-reset-vault");
+
+      if (!btn.classList.contains("confirming")) {
+        btn.classList.add("confirming");
+        btn.textContent = "⚠️ Tap Again to Wipe Ledger & Reset to 0";
+        clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = setTimeout(() => {
+          btn.classList.remove("confirming");
+          btn.innerHTML = "🧹 Clear Ledger &amp; Reset to 0 EB";
+        }, 3500);
+        return;
+      }
+
+      clearTimeout(resetConfirmTimer);
+      btn.classList.remove("confirming");
+      btn.innerHTML = "🧹 Clear Ledger &amp; Reset to 0 EB";
+
+      lastCelebratedTxId = null;
+      appState = {
+        balance: 0,
+        transactions: []
+      };
+      saveState();
     }
 
     let elfiePopupTimer = null;
